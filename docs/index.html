@@ -83,7 +83,10 @@ let data = {}, sha = null;
 
 $("repo").value = cfg.repo || "";
 $("token").value = cfg.token || "";
-if (!cfg.repo || !cfg.token) $("cfg").open = true; else load();
+if (!cfg.repo || !cfg.token) {
+  $("cfg").open = true;
+  msg("尚未連線:請在上方「連線設定」填入儲存庫與 token,清單才會載入。", "err");
+} else load();
 
 function msg(t, cls = "") { const m = $("msg"); m.textContent = t; m.className = cls; }
 const nt = n => "NT$" + Number(n).toLocaleString("zh-TW", { maximumFractionDigits: 0 });
@@ -112,7 +115,7 @@ async function load() {
     sha = f.sha; data = JSON.parse(dec(f.content) || "{}");
     msg(""); render();
   } catch (e) {
-    if (String(e.message).startsWith("404")) { data = {}; sha = null; msg("尚無 watchlist.json,新增第一個商品後會自動建立。"); render(); }
+    if (String(e.message).startsWith("404")) { data = {}; sha = null; msg("找不到 watchlist.json。若儲存庫裡已有此檔,通常是 token 沒有這個儲存庫的 Contents 權限(GitHub 對私人儲存庫會回 404)。", "err"); render(); }
     else msg("載入失敗:" + e.message, "err");
   }
 }
