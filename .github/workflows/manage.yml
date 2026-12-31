@@ -1,0 +1,45 @@
+name: manage-items
+run-name: ${{ inputs.action }} ${{ inputs.sku }}
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "動作"
+        type: choice
+        options: [add, remove]
+        default: add
+      sku:
+        description: "Costco 貨號(例如 139856)"
+        required: true
+        type: string
+      target:
+        description: "目標價(選填,只在新增時有效)"
+        required: false
+        type: string
+concurrency:
+  group: check-prices   # 與定時檢查共用,避免同時寫入 watchlist.json
+permissions:
+  contents: write
+jobs:
+  manage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        env:
+          ACTION: ${{ inputs.action }}
+          SKU: ${{ inputs.sku }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          if [ "$ACTION" = "add" ]; then
+            if [ -n "$TARGET" ]; then python3 costco_watch.py add "$SKU" --target "$TARGET"
+            else python3 costco_watch.py add "$SKU"; fi
+          else
+            python3 costco_watch.py remove "$SKU"
+          fi
+      - name: Commit watchlist
+        run: |
+          git config user.name "costco-watch[bot]"
+          git config user.email "actions@users.noreply.github.com"
+          git add watchlist.json
+          git diff --cached --quiet || (git commit -m "chore: ${{ inputs.action }} ${{ inputs.sku }}" && git pull --rebase && git push)
