@@ -1,0 +1,48 @@
+name: issue-command
+run-name: "issue #${{ github.event.issue.number }}"
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  run:
+    # 只處理擁有者或 collaborator 開的 issue,且標題以 add / remove 開頭
+    if: >-
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
+      (startsWith(github.event.issue.title, 'add ') || startsWith(github.event.issue.title, 'remove '))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply and commit
+        env:
+          TITLE: ${{ github.event.issue.title }}
+          NUM: ${{ github.event.issue.number }}
+          RESULT: ${{ runner.temp }}/result.md
+        run: |
+          git config user.name "costco-watch[bot]"
+          git config user.email "actions@users.noreply.github.com"
+          # 與定時檢查可能同時寫入,推送失敗就取最新版重做
+          for i in 1 2 3 4 5; do
+            python3 .github/scripts/issue_command.py
+            git add watchlist.json
+            git diff --cached --quiet && exit 0
+            git commit -q -m "chore: apply issue #$NUM"
+            git push -q && exit 0
+            sleep $((i * 5))
+            git fetch -q origin main && git reset -q --hard origin/main
+          done
+          echo "推送失敗,請重開一次 issue" >> "$RESULT"
+          exit 1
+      - name: Comment and close
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          NUM: ${{ github.event.issue.number }}
+          RESULT: ${{ runner.temp }}/result.md
+        run: |
+          [ -f "$RESULT" ] || echo "執行失敗,請到 Actions 查看紀錄。" > "$RESULT"
+          gh api "repos/$REPO/issues/$NUM/comments" -F body=@"$RESULT" > /dev/null
+          gh api "repos/$REPO/issues/$NUM" -X PATCH -f state=closed -f state_reason=completed > /dev/null

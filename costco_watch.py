@@ -87,7 +87,13 @@ def fmt(p):
 
 def cmd_add(a):
     w = load()
-    info = fetch(a.sku)
+    if a.sku in w and w[a.sku].get("last_price") is not None:
+        print(f"{a.sku} 已在清單中,保留原本的價格紀錄")
+        return
+    try:
+        info = fetch(a.sku)
+    except (RuntimeError, urllib.error.URLError, KeyError, ValueError) as e:
+        sys.exit(f"新增失敗: {e}")
     w[a.sku] = {"name": info["name"], "url": info["url"],
                 "last_price": info["price"], "highest": info["price"], "lowest": info["price"],
                 "checked": datetime.now().isoformat(timespec="seconds")}

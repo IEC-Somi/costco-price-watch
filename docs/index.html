@@ -39,7 +39,7 @@
 
   <section>
     <details id="cfg">
-      <summary>連線設定(只看清單不需要 token)</summary>
+      <summary>連線設定(選填:沒有 token 也能用,會改用 GitHub issue 新增/移除)</summary>
       <div class="row" style="margin-top:10px">
         <label>儲存庫 (owner/repo)<input id="repo" placeholder="IEC-Somi/costco-price-watch"></label>
         <label>GitHub Token<input id="token" type="password" autocomplete="off" placeholder="fine-grained token"></label>
@@ -55,7 +55,7 @@
       <label>Costco 貨號<input id="sku" inputmode="numeric" pattern="\d{4,8}" placeholder="例如 139856" required></label>
       <button>新增</button>
     </form>
-    <p class="muted">新增後,商品名稱與價格會在下一次檢查時填入(可按「立即檢查」)。</p>
+    <p class="muted">沒有 token 時,按「新增」會開啟 GitHub,送出 issue 後約 1 分鐘自動加入,名稱與價格也會一併抓好。</p>
   </section>
 
   <section>
@@ -91,6 +91,13 @@ if (!cfg.repo) {
   $("cfg").open = true;
   msg("請在上方「連線設定」填入儲存庫(owner/repo)。", "err");
 } else load();
+
+// 沒有 token 時,改為開一則預填好的 GitHub issue,由 issue-command workflow 處理
+function viaIssue(cmd) {
+  const body = "按下 Submit new issue 送出即可,約 1 分鐘後會自動處理並關閉此 issue。";
+  window.open(`https://github.com/${cfg.repo}/issues/new?title=${encodeURIComponent(cmd)}&body=${encodeURIComponent(body)}`, "_blank", "noopener");
+  msg(`已開啟 GitHub,請按「Submit new issue」送出「${cmd}」。約 1 分鐘後按「重新整理」。`, "ok");
+}
 
 function msg(t, cls = "") { const m = $("msg"); m.textContent = t; m.className = cls; }
 const nt = n => "NT$" + Number(n).toLocaleString("zh-TW", { maximumFractionDigits: 0 });
@@ -166,7 +173,7 @@ function render() {
 
     const c4 = tr.insertCell();
     const del = document.createElement("button"); del.className = "del"; del.textContent = "移除";
-    del.onclick = () => { if (confirm(`移除 ${i.name || sku}?`)) mutate(`remove ${sku}`, d => { delete d[sku]; }); };
+    del.onclick = () => { if (!cfg.token) return viaIssue(`remove ${sku}`); if (confirm(`移除 ${i.name || sku}?`)) mutate(`remove ${sku}`, d => { delete d[sku]; }); };
     c4.append(del);
   }
 }
@@ -184,12 +191,13 @@ $("add").onsubmit = e => {
   const sku = $("sku").value.trim();
   if (!/^\d{4,8}$/.test(sku)) return msg("貨號應為 4–8 位數字", "err");
   if (data[sku]) return msg("這個貨號已在清單中", "err");
+  if (!cfg.token) { viaIssue(`add ${sku}`); $("add").reset(); return; }
   mutate(`add ${sku}`, d => { d[sku] = { name: "", url: `https://www.costco.com.tw/p/${sku}`, last_price: null, highest: null, lowest: null, checked: null }; })
     .then(() => { $("add").reset(); });
 };
 
 $("run").onclick = async () => {
-  if (!cfg.token) { $("cfg").open = true; return msg("「立即檢查」需要 token", "err"); }
+  if (!cfg.token) { window.open(`https://github.com/${cfg.repo}/actions/workflows/check.yml`, "_blank", "noopener"); return msg("已開啟 GitHub Actions,請按「Run workflow」。", "ok"); }
   try { await api("POST", "/actions/workflows/check.yml/dispatches", { ref: "main" }); msg("已觸發檢查,約 1 分鐘後按「重新整理」", "ok"); }
   catch (e) { msg("觸發失敗:" + e.message, "err"); }
 };
