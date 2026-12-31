@@ -2,7 +2,7 @@
 """Costco 台灣 特價通知:輸入貨號加入觀察清單,價格下降時通知。
 
 用法:
-  python3 costco_watch.py add 139856 [--target 500]
+  python3 costco_watch.py add 139856
   python3 costco_watch.py list
   python3 costco_watch.py remove 139856
   python3 costco_watch.py check        # 建議用 cron 定時執行
@@ -88,16 +88,16 @@ def fmt(p):
 def cmd_add(a):
     w = load()
     info = fetch(a.sku)
-    w[a.sku] = {"name": info["name"], "url": info["url"], "target": a.target,
+    w[a.sku] = {"name": info["name"], "url": info["url"],
                 "last_price": info["price"], "highest": info["price"], "lowest": info["price"],
                 "checked": datetime.now().isoformat(timespec="seconds")}
     save(w)
-    print(f"已加入 {a.sku} {info['name']}\n目前價格 {fmt(info['price'])}" + (f",目標價 {fmt(a.target)}" if a.target else ""))
+    print(f"已加入 {a.sku} {info['name']}\n目前價格 {fmt(info['price'])}" )
 
 
 def cmd_list(_):
     for sku, i in load().items():
-        t = f" 目標{fmt(i['target'])}" if i.get("target") else ""
+        t = ""
         if i.get("last_price") is None:
             print(f"{sku}  (尚未檢查){t}"); continue
         print(f"{sku}  {fmt(i['last_price'])}{t}  最低{fmt(i['lowest'])} 最高{fmt(i['highest'])}  {i['name']}")
@@ -122,14 +122,11 @@ def cmd_check(_):
                      checked=datetime.now().isoformat(timespec="seconds"))
             print(f"{sku} {n['name']}: 初始價格 {fmt(new)}")
             continue
-        hit_target = i.get("target") and new <= i["target"] and old > i["target"]
-        if new < old or hit_target:
-            reason = "達到目標價" if hit_target else f"降價 {fmt(old - new)}"
-            notify(sku, f"Costco 特價: {n['name']}", f"{reason}:{fmt(old)} → {fmt(new)}"
+        if new < old:
+            notify(sku, f"Costco 特價: {n['name']}", f"降價 {fmt(old - new)}:{fmt(old)} → {fmt(new)}"
                    + ("" if n["in_stock"] else "(目前無庫存)"), n["url"])
         elif os.environ.get("NOTIFY_ALWAYS") == "1":  # 試跑:無降價也通知,用來確認通知長相
-            notify(sku, f"[試跑] {n['name']}", f"目前價格 {fmt(new)}(上次 {fmt(old)}"
-                   + (f",目標價 {fmt(i['target'])}" if i.get("target") else "") + ")", n["url"])
+            notify(sku, f"[試跑] {n['name']}", f"目前價格 {fmt(new)}(上次 {fmt(old)})", n["url"])
         else:
             print(f"{sku} {n['name']}: {fmt(new)} (無變動)" if new == old else f"{sku} 漲價 {fmt(old)} → {fmt(new)}")
         i.update(name=n["name"], last_price=new, lowest=min(i["lowest"], new),
@@ -141,7 +138,7 @@ def cmd_check(_):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="cmd", required=True)
-    a = s.add_parser("add"); a.add_argument("sku"); a.add_argument("--target", type=float); a.set_defaults(f=cmd_add)
+    a = s.add_parser("add"); a.add_argument("sku"); a.set_defaults(f=cmd_add)
     s.add_parser("list").set_defaults(f=cmd_list)
     r = s.add_parser("remove"); r.add_argument("sku"); r.set_defaults(f=cmd_remove)
     s.add_parser("check").set_defaults(f=cmd_check)
