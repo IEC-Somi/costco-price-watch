@@ -18,6 +18,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          NOTIFY_USERS: ${{ vars.NOTIFY_USERS }}   # 例如 alice,bob;未設定則通知擁有者
           NOTIFY_ALWAYS: "1"   # 試跑用:正式使用時刪除這行
         run: python3 costco_watch.py check
       - name: Commit watchlist

@@ -8,6 +8,7 @@
   python3 costco_watch.py check        # 建議用 cron 定時執行
 
 通知:降價時在 GitHub 儲存庫開 Issue(需要環境變數 GITHUB_TOKEN、GITHUB_REPOSITORY)。
+  NOTIFY_USERS=帳號1,帳號2 指定要 @ 並指派的成員(預設為儲存庫擁有者)。
   同貨號已有未關閉的 issue 時改為留言。NOTIFY_ALWAYS=1 時不論有沒有降價都通知(試跑用)。在 GitHub Actions 內會自動帶入。
 """
 import argparse, json, os, re, sys, urllib.request, urllib.error
@@ -64,8 +65,9 @@ def gh(method, path, payload=None):
 
 def notify(sku, title, body, url):
     """降價時開 GitHub Issue;同貨號已有未關閉的 issue 就留言。"""
-    owner = os.environ.get("GITHUB_REPOSITORY_OWNER")
-    text = (f"@{owner} " if owner else "") + f"{body}\n\n{url}\n\n_{datetime.now():%Y-%m-%d %H:%M}_"
+    users = [u for u in re.split(r"[,\s]+", os.environ.get("NOTIFY_USERS") or os.environ.get("GITHUB_REPOSITORY_OWNER") or "")
+             if re.fullmatch(r"[A-Za-z0-9-]+", u)]
+    text = " ".join(f"@{u}" for u in users) + (" " if users else "") + f"{body}\n\n{url}\n\n_{datetime.now():%Y-%m-%d %H:%M}_"
     print(f"[通知] {title}\n{text}")
     if not (os.environ.get("GITHUB_TOKEN") and os.environ.get("GITHUB_REPOSITORY")):
         print("(未設定 GITHUB_TOKEN / GITHUB_REPOSITORY,只印出不建立 issue)")
@@ -75,7 +77,8 @@ def notify(sku, title, body, url):
         if issue["title"].startswith(tag) and "pull_request" not in issue:
             gh("POST", f"/issues/{issue['number']}/comments", {"body": text})
             return
-    gh("POST", "/issues", {"title": f"{tag} {title}", "body": text, "labels": [LABEL]})
+    gh("POST", "/issues", {"title": f"{tag} {title}", "body": text, "labels": [LABEL]}
+       | ({"assignees": users} if users else {}))
 
 
 def fmt(p):
