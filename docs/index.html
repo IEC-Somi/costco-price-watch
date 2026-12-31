@@ -53,7 +53,6 @@
     <h2>新增觀察商品</h2>
     <form id="add" class="row">
       <label>Costco 貨號<input id="sku" inputmode="numeric" pattern="\d{4,8}" placeholder="例如 139856" required></label>
-      <label>目標價 (選填)<input id="target" type="number" min="1" step="1" placeholder="NT$"></label>
       <button>新增</button>
     </form>
     <p class="muted">新增後,商品名稱與價格會在下一次檢查時填入(可按「立即檢查」)。</p>
@@ -69,7 +68,7 @@
     </div>
     <div id="msg"></div>
     <table>
-      <thead><tr><th>商品</th><th class="num">現價</th><th class="num">目標價</th><th class="num hide-sm">最低 / 最高</th><th></th></tr></thead>
+      <thead><tr><th>商品</th><th class="num">現價</th><th class="num hide-sm">最低 / 最高</th><th></th></tr></thead>
       <tbody id="list"></tbody>
     </table>
   </section>
@@ -142,7 +141,7 @@ async function mutate(note, fn) {
 function render() {
   const tb = $("list"); tb.replaceChildren();
   const skus = Object.keys(data);
-  if (!skus.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.className = "muted"; td.textContent = "還沒有觀察商品"; return; }
+  if (!skus.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 4; td.className = "muted"; td.textContent = "還沒有觀察商品"; return; }
   for (const sku of skus) {
     const i = data[sku], tr = tb.insertRow();
     const c0 = tr.insertCell();
@@ -155,13 +154,6 @@ function render() {
 
     const c1 = tr.insertCell(); c1.className = "num";
     c1.textContent = i.last_price == null ? "—" : nt(i.last_price);
-    if (i.target && i.last_price != null && i.last_price <= i.target) c1.classList.add("hit");
-
-    const c2 = tr.insertCell(); c2.className = "num";
-    const inp = document.createElement("input"); inp.type = "number"; inp.min = 1; inp.step = 1;
-    inp.value = i.target || ""; inp.placeholder = "—"; inp.setAttribute("aria-label", `貨號 ${sku} 目標價`);
-    inp.onchange = () => { const v = parseFloat(inp.value); mutate(`edit target ${sku}`, d => { if (d[sku]) d[sku].target = v > 0 ? v : null; }); };
-    c2.append(inp);
 
     const c3 = tr.insertCell(); c3.className = "num hide-sm muted";
     c3.textContent = i.lowest == null ? "—" : `${nt(i.lowest)} / ${nt(i.highest)}`;
@@ -183,10 +175,10 @@ $("reload").onclick = () => cfg.repo ? load() : msg("請先設定連線", "err")
 $("add").onsubmit = e => {
   e.preventDefault();
   if (!cfg.repo) return msg("請先設定連線", "err");
-  const sku = $("sku").value.trim(), t = parseFloat($("target").value);
+  const sku = $("sku").value.trim();
   if (!/^\d{4,8}$/.test(sku)) return msg("貨號應為 4–8 位數字", "err");
   if (data[sku]) return msg("這個貨號已在清單中", "err");
-  mutate(`add ${sku}`, d => { d[sku] = { name: "", url: `https://www.costco.com.tw/p/${sku}`, target: t > 0 ? t : null, last_price: null, highest: null, lowest: null, checked: null }; })
+  mutate(`add ${sku}`, d => { d[sku] = { name: "", url: `https://www.costco.com.tw/p/${sku}`, last_price: null, highest: null, lowest: null, checked: null }; })
     .then(() => { $("add").reset(); });
 };
 

@@ -1,6 +1,6 @@
 # costco-price-watch
 
-追蹤 Costco 台灣(costco.com.tw)商品價格。降價或達到目標價時,自動在此儲存庫開 GitHub Issue。
+追蹤 Costco 台灣(costco.com.tw)商品價格。降價時,自動在此儲存庫開 GitHub Issue。
 
 ## 運作方式
 - `watchlist.json`:觀察清單(以貨號為鍵)。
@@ -13,7 +13,7 @@
 這些人會被 `@` 並指派到新開的 issue。私人儲存庫中,對方必須先是 collaborator,否則收不到通知,也無法被指派。
 
 ## 新增 / 移除商品(不需要 token)
-Actions 分頁 → `manage-items` → Run workflow,選 add 或 remove,填貨號(新增時可填目標價)。登入 GitHub 的手機也能操作。
+Actions 分頁 → `manage-items` → Run workflow,選 add 或 remove,填貨號。登入 GitHub 的手機也能操作。
 
 ## 網頁介面
 用瀏覽器開啟 `docs/index.html`(本機雙擊即可,或啟用 GitHub Pages 指向 `/docs`;私人儲存庫的 Pages 需要付費方案)。
@@ -21,7 +21,7 @@ Actions 分頁 → `manage-items` → Run workflow,選 add 或 remove,填貨號(
 
 ## 命令列
 ```
-python3 costco_watch.py add 139856 --target 500
+python3 costco_watch.py add 139856
 python3 costco_watch.py list
 python3 costco_watch.py remove 139856
 python3 costco_watch.py check
