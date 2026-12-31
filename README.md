@@ -15,6 +15,11 @@
 ## 新增 / 移除商品(不需要 token)
 Actions 分頁 → `manage-items` → Run workflow,選 add 或 remove,填貨號。登入 GitHub 的手機也能操作。
 
+## 用 issue 新增 / 移除(不需要 token)
+開一則 issue,標題寫 `add 139856` 或 `remove 139856`(可多個貨號,以空白分隔)。
+`issue-command` workflow 會處理、留言結果並關閉 issue。只接受擁有者與 collaborator 開的 issue,其他人開的會被忽略。
+網頁介面沒有 token 時,按「新增」或「移除」會自動開好這則 issue。
+
 ## 網頁介面
 用瀏覽器開啟 `docs/index.html`(本機雙擊即可,或啟用 GitHub Pages 指向 `/docs`;私人儲存庫的 Pages 需要付費方案)。
 首次使用在「連線設定」填入 `owner/repo` 與 fine-grained token(僅授權此儲存庫,Contents 與 Actions 讀寫)。Token 只存在該瀏覽器的 localStorage。
