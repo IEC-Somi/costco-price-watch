@@ -8,7 +8,7 @@
   python3 costco_watch.py check        # 建議用 cron 定時執行
 
 通知:降價時在 GitHub 儲存庫開 Issue(需要環境變數 GITHUB_TOKEN、GITHUB_REPOSITORY)。
-  同貨號已有未關閉的 issue 時改為留言。在 GitHub Actions 內會自動帶入。
+  同貨號已有未關閉的 issue 時改為留言。NOTIFY_ALWAYS=1 時不論有沒有降價都通知(試跑用)。在 GitHub Actions 內會自動帶入。
 """
 import argparse, json, os, re, sys, urllib.request, urllib.error
 from datetime import datetime
@@ -64,7 +64,8 @@ def gh(method, path, payload=None):
 
 def notify(sku, title, body, url):
     """降價時開 GitHub Issue;同貨號已有未關閉的 issue 就留言。"""
-    text = f"{body}\n\n{url}\n\n_{datetime.now():%Y-%m-%d %H:%M}_"
+    owner = os.environ.get("GITHUB_REPOSITORY_OWNER")
+    text = (f"@{owner} " if owner else "") + f"{body}\n\n{url}\n\n_{datetime.now():%Y-%m-%d %H:%M}_"
     print(f"[通知] {title}\n{text}")
     if not (os.environ.get("GITHUB_TOKEN") and os.environ.get("GITHUB_REPOSITORY")):
         print("(未設定 GITHUB_TOKEN / GITHUB_REPOSITORY,只印出不建立 issue)")
@@ -123,6 +124,9 @@ def cmd_check(_):
             reason = "達到目標價" if hit_target else f"降價 {fmt(old - new)}"
             notify(sku, f"Costco 特價: {n['name']}", f"{reason}:{fmt(old)} → {fmt(new)}"
                    + ("" if n["in_stock"] else "(目前無庫存)"), n["url"])
+        elif os.environ.get("NOTIFY_ALWAYS") == "1":  # 試跑:無降價也通知,用來確認通知長相
+            notify(sku, f"[試跑] {n['name']}", f"目前價格 {fmt(new)}(上次 {fmt(old)}"
+                   + (f",目標價 {fmt(i['target'])}" if i.get("target") else "") + ")", n["url"])
         else:
             print(f"{sku} {n['name']}: {fmt(new)} (無變動)" if new == old else f"{sku} 漲價 {fmt(old)} → {fmt(new)}")
         i.update(name=n["name"], last_price=new, lowest=min(i["lowest"], new),

@@ -17,6 +17,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          NOTIFY_ALWAYS: "1"   # 試跑用:正式使用時刪除這行
         run: python3 costco_watch.py check
       - name: Commit watchlist
         if: always()
